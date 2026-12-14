@@ -47,7 +47,12 @@ class UniformLevelVelocityCommand(UniformVelocityCommand):
             msg += f"\tHeading probability: {self.cfg.rel_heading_envs}\n"
         return msg
 
-    def _resample_command(self, env_ids: Sequence[int]):
+    def _resample_command(self, env_ids: Sequence[int] | slice):
+        if isinstance(env_ids, slice):
+            env_ids = torch.arange(self.num_envs, device=self.device)[env_ids]
+        else:
+            env_ids = torch.as_tensor(env_ids, dtype=torch.long, device=self.device)
+
         # sample velocity commands
         r = torch.empty(len(env_ids), device=self.device)
         # -- linear velocity - x direction

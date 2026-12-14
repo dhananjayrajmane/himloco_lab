@@ -10,18 +10,22 @@ if TYPE_CHECKING:
 
 def lin_vel_cmd_levels(
     env: ManagerBasedRLEnv,
-    env_ids: Sequence[int],
+    env_ids: Sequence[int] | slice,
     reward_term_name: str = "track_lin_vel_xy",
 ) -> torch.Tensor:
+    if isinstance(env_ids, slice):
+        env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+    else:
+        env_ids = torch.as_tensor(env_ids, dtype=torch.long, device=env.device)
+
     command_term = env.command_manager.get_term("base_velocity")
     ranges = command_term.cfg.ranges
     limit_ranges = command_term.cfg.curriculums_limit_ranges
     
     # Split environments into low-vel and high-vel groups
-    low_vel_env_ids = (env_ids >= (env.num_envs * command_term.cfg.rel_high_vel_envs))
-    high_vel_env_ids = (env_ids < (env.num_envs * command_term.cfg.rel_high_vel_envs))
-    low_vel_env_ids = env_ids[low_vel_env_ids.nonzero(as_tuple=True)]
-    high_vel_env_ids = env_ids[high_vel_env_ids.nonzero(as_tuple=True)]
+    high_velocity_threshold = env.num_envs * command_term.cfg.rel_high_vel_envs
+    low_vel_env_ids = env_ids[env_ids >= high_velocity_threshold]
+    high_vel_env_ids = env_ids[env_ids < high_velocity_threshold]
 
     reward_term = env.reward_manager.get_term_cfg(reward_term_name)
     

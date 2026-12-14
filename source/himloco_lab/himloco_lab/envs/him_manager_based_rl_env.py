@@ -51,7 +51,7 @@ class HimlocoManagerBasedRLEnv(ManagerBasedRLEnv):
 
         # check if we need to do rendering within the physics loop
         # note: checked here once to avoid multiple checks within the loop
-        is_rendering = self.sim.has_gui() or self.sim.has_rtx_sensors()
+        is_rendering = self.sim.has_gui or self.has_rtx_sensors
 
         # perform physics stepping
         for _ in range(self.cfg.decimation):
@@ -101,7 +101,7 @@ class HimlocoManagerBasedRLEnv(ManagerBasedRLEnv):
             self.sim.forward()
 
             # if sensors are added to the scene, make sure we render to reflect changes in reset
-            if self.sim.has_rtx_sensors() and self.cfg.rerender_on_reset:
+            if self.has_rtx_sensors and self.cfg.rerender_on_reset:
                 self.sim.render()
 
             # trigger recorder terms for post-reset calls

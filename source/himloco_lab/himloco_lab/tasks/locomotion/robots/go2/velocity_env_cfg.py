@@ -16,7 +16,8 @@ from isaaclab.sensors import ContactSensorCfg, RayCasterCfg, patterns
 from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
-from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+from isaaclab_isaacsim.physics import PhysxCfg
 
 from himloco_lab.assets.unitree import UNITREE_GO2_CFG as ROBOT_CFG
 from himloco_lab.tasks.locomotion import mdp
@@ -493,15 +494,15 @@ class RobotEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.render_interval = self.decimation
         self.sim.physics_material = self.scene.terrain.physics_material
         
-        # PhysX settings
-        self.sim.physx.solver_type = 1  # TGS solver
-        self.sim.physx.max_position_iteration_count = 4
-        self.sim.physx.max_velocity_iteration_count = 0
-        self.sim.physx.bounce_threshold_velocity = 0.5
-        
-        self.sim.physx.gpu_max_rigid_patch_count = 2**23 
-        self.sim.physx.gpu_max_rigid_contact_count = 2**23 
-        # self.sim.physx.gpu_found_lost_pairs_capacity = 2**23
+        self.sim.physics = PhysxCfg(
+            solver_type=1,
+            max_position_iteration_count=4,
+            max_velocity_iteration_count=0,
+            bounce_threshold_velocity=0.5,
+            gpu_max_rigid_patch_count=2**23,
+            gpu_max_rigid_contact_count=2**23,
+        )
+        self.sim.use_newton_actuators = False
 
         # update sensor update periods
         # we tick all the sensors based on the smallest update period (physics update period)

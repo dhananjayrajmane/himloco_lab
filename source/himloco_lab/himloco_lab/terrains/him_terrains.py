@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 def hf_pyramid_slope_with_noise_terrain(
     difficulty: float, 
     cfg: him_terrains_cfg.HfPyramidSlopeWithNoiseCfg
-) -> np.ndarray:
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Generate pyramid sloped terrain with random uniform noise overlay.
     
@@ -36,7 +36,7 @@ def hf_pyramid_slope_with_noise_terrain(
     
     # Use the unwrapped function to get raw height field without mesh conversion
     pyramid_func = hf_terrains.pyramid_sloped_terrain.__wrapped__
-    height_field = pyramid_func(difficulty, cfg)  # Returns int16 array in discrete units
+    height_field, origin = pyramid_func(difficulty, cfg)
     
     # Calculate noise parameters based on difficulty
     amplitude = cfg.noise_amplitude_range[0] + difficulty * (
@@ -78,14 +78,14 @@ def hf_pyramid_slope_with_noise_terrain(
     # Round to nearest integer to maintain int16 discrete representation
     height_field = height_field + np.rint(noise_field).astype(np.int16)
     
-    return height_field
+    return height_field, origin
 
 
 @height_field_to_mesh
 def hf_discrete_obstacles_terrain(
     difficulty: float,
     cfg: him_terrains_cfg.HfDiscreteObstaclesTerrainCfg
-) -> np.ndarray:
+) -> tuple[np.ndarray, np.ndarray]:
     """
     Generate a terrain with discrete rectangular obstacles.
     
@@ -104,7 +104,7 @@ def hf_discrete_obstacles_terrain(
         cfg: The configuration for the terrain.
     
     Returns:
-        The height field as a 2D numpy array with discretized heights (int16).
+        The height field and its origin in the generated sub-terrain.
     """
     # Calculate obstacle height based on difficulty
     max_height = cfg.max_height_range[0] + difficulty * (
@@ -162,4 +162,11 @@ def hf_discrete_obstacles_terrain(
     y2 = (length_pixels + platform_size) // 2
     height_field[x1:x2, y1:y2] = 0
     
-    return height_field
+    origin = np.array(
+        [
+            (width_pixels - 1) * cfg.horizontal_scale / 2,
+            (length_pixels - 1) * cfg.horizontal_scale / 2,
+            0.0,
+        ]
+    )
+    return height_field, origin

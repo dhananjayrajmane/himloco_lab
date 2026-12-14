@@ -5,7 +5,6 @@ from dataclasses import MISSING
 
 from isaaclab.actuators import IdealPDActuator, IdealPDActuatorCfg
 from isaaclab.utils import configclass
-from isaaclab.utils.types import ArticulationActions
 
 
 class UnitreeActuator(IdealPDActuator):
@@ -43,33 +42,24 @@ class UnitreeActuator(IdealPDActuator):
         assert cfg.X1 < cfg.X2, "X1 must be less than X2"
         assert cfg.Y1 <= cfg.Y2, "Y1 must be less than or equal to Y2"
 
-        self._joint_vel = torch.zeros_like(self.computed_effort)
         self._effort_y1 = torch.tensor(cfg.Y1, dtype=self.computed_effort.dtype, device=self.computed_effort.device)
         self._effort_y2 = torch.tensor(cfg.Y2, dtype=self.computed_effort.dtype, device=self.computed_effort.device)
         self._velocity_x1 = torch.tensor(cfg.X1, dtype=self.computed_effort.dtype, device=self.computed_effort.device)
         self._velocity_x2 = torch.tensor(cfg.X2, dtype=self.computed_effort.dtype, device=self.computed_effort.device)
 
-    def compute(
-        self, control_action: ArticulationActions, joint_pos: torch.Tensor, joint_vel: torch.Tensor
-    ) -> ArticulationActions:
-        # save current joint vel
-        self._joint_vel[:] = joint_vel
-        # calculate the desired joint torques
-        return super().compute(control_action, joint_pos, joint_vel)
-
-    def _clip_effort(self, effort: torch.Tensor) -> torch.Tensor:
+    def _clip_effort(self, effort: torch.Tensor, joint_vel: torch.Tensor) -> torch.Tensor:
         # check if the effort is the same direction as the joint velocity
-        same_direction = (self._joint_vel * effort) > 0
+        same_direction = (joint_vel * effort) > 0
         max_effort = torch.where(same_direction, self._effort_y1, self._effort_y2)
         # check if the joint velocity is less than the max speed at full torque
         max_effort = torch.where(
-            self._joint_vel.abs() < self._velocity_x1, max_effort, self._compute_effort_limit(max_effort)
+            joint_vel.abs() < self._velocity_x1, max_effort, self._compute_effort_limit(max_effort, joint_vel)
         )
         return torch.clip(effort, -max_effort, max_effort)
 
-    def _compute_effort_limit(self, max_effort):
+    def _compute_effort_limit(self, max_effort: torch.Tensor, joint_vel: torch.Tensor) -> torch.Tensor:
         k = -max_effort / (self._velocity_x2 - self._velocity_x1)
-        limit = k * (self._joint_vel.abs() - self._velocity_x1) + max_effort
+        limit = k * (joint_vel.abs() - self._velocity_x1) + max_effort
         return limit.clip(min=0.0)
 
 

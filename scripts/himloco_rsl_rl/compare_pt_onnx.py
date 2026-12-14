@@ -8,6 +8,7 @@
 """Launch Isaac Sim Simulator first."""
 
 import argparse
+import os
 import sys
 
 from isaaclab.app import AppLauncher
@@ -27,17 +28,19 @@ parser.add_argument(
 parser.add_argument("--seed", type=int, default=None, help="Seed used for the environment")
 parser.add_argument("--real-time", action="store_true", default=False, help="Run in real-time, if possible.")
 parser.add_argument("--num_steps", type=int, default=100, help="Number of steps to run comparison.")
+parser.add_argument(
+    "--headless", action="store_true", default=True, help="Run without a GUI (legacy launcher option)."
+)
 # append HimLoco RSL-RL cli arguments
 cli_args.add_himloco_rsl_rl_args(parser)
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
 
-# Set headless mode as default
-if "--headless" not in sys.argv:
-    sys.argv.append("--headless")
-
 # parse the arguments
 args_cli, hydra_args = parser.parse_known_args()
+
+if args_cli.headless:
+    os.environ["HEADLESS"] = "1"
 
 # always enable cameras to record video
 if args_cli.video:
@@ -53,7 +56,6 @@ simulation_app = app_launcher.app
 """Rest everything follows."""
 
 import gymnasium as gym
-import os
 import time
 import torch
 import numpy as np
@@ -68,8 +70,7 @@ from isaaclab.utils.dict import print_dict
 import himloco_lab.tasks  # noqa: F401
 from himloco_lab.rsl_rl import HIMOnPolicyRunner, HimlocoVecEnvWrapper
 from himloco_lab.rsl_rl.config import HIMOnPolicyRunnerCfg
-from isaaclab_tasks.utils import get_checkpoint_path
-from isaaclab_tasks.utils.hydra import hydra_task_config
+from isaaclab_tasks.utils import get_checkpoint_path, resolve_task_config
 
 torch.backends.cuda.matmul.allow_tf32 = True
 torch.backends.cudnn.allow_tf32 = True
@@ -166,7 +167,6 @@ class ONNXPolicy:
         return torch.from_numpy(actions).to(self.device)
 
 
-@hydra_task_config(args_cli.task, args_cli.agent)
 def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg: HIMOnPolicyRunnerCfg):
     """Compare PyTorch and ONNX models in HimLoco RSL-RL environment."""
     # grab task name for checkpoint path
@@ -464,6 +464,6 @@ def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg: HIMOnPolicyRunnerCfg):
 
 if __name__ == "__main__":
     # run the main function
-    main()
+    main(*resolve_task_config(args_cli.task, args_cli.agent))
     # close sim app
     simulation_app.close()
